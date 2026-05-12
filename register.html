@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Registo</title>
+    <link rel="stylesheet" href="./src/style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;600;700&family=Barlow:wght@300;400&display=swap" rel="stylesheet">
+</head>
+<body class="login-page">
+
+    <div class="login-wrapper">
+        <div class="brand"></div>
+
+        <div class="login-card">
+            <h1 class="login-title">REGISTO</h1>
+
+            <div class="form-group">
+                <label for="registerEmail">E-mail:</label>
+                <input type="text" id="registerEmail" placeholder="Novo e-mail">
+            </div>
+
+            <div class="form-group">
+                <label for="registerPassword">Palavra-passe</label>
+                <input type="password" id="registerPassword" placeholder="Nova palavra-passe">
+            </div>
+
+            <button class="btn-login" id="registerBtn">Registo</button>
+
+            <p class="auth-error" id="authError"></p>
+        </div>
+    </div>
+
+    <script type="module">
+        import { initializeApp }               from "https://www.gstatic.com/firebasejs/11.8.1/firebase-app.js";
+        import { getAuth, createUserWithEmailAndPassword }
+                                               from "https://www.gstatic.com/firebasejs/11.8.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc }   from "https://www.gstatic.com/firebasejs/11.8.1/firebase-firestore.js";
+
+        const firebaseConfig = {
+            apiKey:            "AIzaSyCzvIRNFF9Skxij8uJ-Y2_DKufzLo67gX8",
+            authDomain:        "anad-miniproj-sql.firebaseapp.com",
+            projectId:         "anad-miniproj-sql",
+            storageBucket:     "anad-miniproj-sql.firebasestorage.app",
+            messagingSenderId: "810289549090",
+            appId:             "1:810289549090:web:c926c19b51d8ed0e09df7b"
+        };
+
+        const app  = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db   = getFirestore(app);
+
+        document.getElementById("registerBtn").addEventListener("click", async () => {
+            const email    = document.getElementById("registerEmail").value.trim();
+            const password = document.getElementById("registerPassword").value.trim();
+            const errEl    = document.getElementById("authError");
+
+            errEl.textContent = "";
+
+            if (!email || !password) {
+                errEl.textContent = "Preencha o e-mail e a password.";
+                return;
+            }
+
+            try {
+                const result = await createUserWithEmailAndPassword(auth, email, password);
+                await setDoc(doc(db, "users", result.user.uid), {
+                    uid:       result.user.uid,
+                    email:     result.user.email,
+                    createdAt: new Date().toISOString()
+                });
+                alert("Conta criada com sucesso.");
+                window.location.href = "index.html";
+            } catch (error) {
+                console.error("ERRO NO REGISTO:", error);
+                errEl.textContent = "Erro no registo: " + error.message;
+            }
+        });
+    </script>
+</body>
+</html>

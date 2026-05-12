@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CATALOGO</title>
+    <link rel="stylesheet" href="./src/style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;600;700&family=Barlow:wght@300;400&display=swap" rel="stylesheet">
+</head>
+<body class="catalogue-page">
+    <nav class="navbar">
+        <div class="nav-brand"></div>
+        <div class="nav-actions">
+            <span class="nav-user" id="navUser">Olá, User</span>
+            <button class="btn-profile" id="profileBtn">Perfil</button>
+            <button class="btn-logout" id="logoutBtn">Terminar Sessão</button>
+        </div>
+    </nav>
+
+    <div class="catalogue-layout">
+        <!--painel perfil-->
+        <aside class="profile-panel" id="profilePanel">
+            <div class="profile-header">
+                <div class="profile-avatar">
+                    <span id="avatarInitial">U</span>
+                </div>
+                <h3 id="profileName">Username</h3>
+                <p id="profileEmail">user@email.com</p>
+            </div>
+
+            <div class="profile-section">
+                <h4>Conta</h4>
+                <button class="btn-danger" id="deleteAccountBtn">Apagar Conta</button>
+            </div>
+        </aside>
+
+        <!-- MAIN CONTENT -->
+        <main class="catalogue-main">
+
+            <!--toolbar-->
+            <div class="catalogue-toolbar">
+                <h2 class="catalogue-title">Catálogo</h2>
+                <div class="toolbar-right">
+                    <input type="text" class="search-input" placeholder="Pesquisar..." id="searchInput">
+                    <button class="btn-add" id="addItemBtn">+ Adicionar Item</button>
+                </div>
+            </div>
+
+            <!--grelha items-->
+            <div class="catalogue-grid" id="catalogueGrid">
+                <p id="emptyMsg" style="color:#aaa;">Vazio... Adicione alguma coisa!</p>
+            </div>
+        </main>
+    </div>
+
+    <!--editar/adicionar cartoes-->
+    <div class="modal-overlay" id="modalOverlay">
+        <div class="modal">
+            <div class="modal-header">
+                <h3 id="modalTitle">Adicionar item</h3>
+                <button class="modal-close" id="modalClose">✕</button>
+            </div>
+            <div class="form-group">
+                <label>Nome do item</label>
+                <input type="text" id="itemName" placeholder="Insira o nome do item">
+            </div>
+            <div class="form-group">
+                <label>Descrição</label>
+                <textarea id="itemDesc" placeholder="Descrição..."></textarea>
+            </div>
+            <div class="form-group">
+                <label>URL da imagem</label>
+                <input type="text" id="itemImg" placeholder="https://...">
+            </div>
+            <div class="modal-footer">
+                <button class="btn-secondary" id="cancelBtn">Cancelar</button>
+                <button class="btn-login" id="saveItemBtn">Guardar</button>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        import { initializeApp }      from "https://www.gstatic.com/firebasejs/11.8.1/firebase-app.js";
+        import { getAuth, onAuthStateChanged, signOut }
+                                      from "https://www.gstatic.com/firebasejs/11.8.1/firebase-auth.js";
+        import { getFirestore, collection, doc, addDoc, getDocs, updateDoc, deleteDoc, getDoc }
+                                      from "https://www.gstatic.com/firebasejs/11.8.1/firebase-firestore.js";
+
+        const firebaseConfig = {
+            apiKey:            "AIzaSyCzvIRNFF9Skxij8uJ-Y2_DKufzLo67gX8",
+            authDomain:        "anad-miniproj-sql.firebaseapp.com",
+            projectId:         "anad-miniproj-sql",
+            storageBucket:     "anad-miniproj-sql.firebasestorage.app",
+            messagingSenderId: "810289549090",
+            appId:             "1:810289549090:web:c926c19b51d8ed0e09df7b"
+        };
+
+        const app  = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db   = getFirestore(app);
+        const grid        = document.getElementById("catalogueGrid");
+        const overlay     = document.getElementById("modalOverlay");
+        const modalTitle  = document.getElementById("modalTitle");
+        const emptyMsg    = document.getElementById("emptyMsg");
+        const searchInput = document.getElementById("searchInput");
+
+        let editingItemId = null;
+        let allItems      = [];
+
+        // guard autentic
+        onAuthStateChanged(auth, async (user) => {
+            if (!user) {
+                window.location.href = "index.html";
+                return;
+            }
+
+            // populate navbar / profile
+            document.getElementById("navUser").textContent       = "Olá, " + user.email;
+            document.getElementById("profileEmail").textContent  = user.email;
+            document.getElementById("avatarInitial").textContent = user.email[0].toUpperCase();
+
+            const userSnap = await getDoc(doc(db, "users", user.uid));
+            if (userSnap.exists()) {
+                document.getElementById("profileName").textContent = userSnap.data().email;
+            }
+
+            await renderItems();
+        });
+
+        // logout
+        document.getElementById("logoutBtn").addEventListener("click", async () => {
+            await signOut(auth);
+            window.location.href = "index.html";
+        });
+
+        // perfil
+        document.getElementById("profileBtn").addEventListener("click", () => {
+            document.getElementById("profilePanel").classList.toggle("open");
+        });
+
+        //CRUD
+
+        async function renderItems() {
+            const snapshot = await getDocs(collection(db, "items"));
+            allItems = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+            displayItems(allItems);
+        }
+
+        function displayItems(items) {
+            grid.innerHTML = "";
+            if (items.length === 0) {
+                grid.innerHTML = '<p style="color:#aaa;">No items yet. Add one!</p>';
+                return;
+            }
+            items.forEach(item => grid.appendChild(buildCard(item)));
+        }
+
+        function buildCard(item) {
+            const card = document.createElement("div");
+            card.className = "item-card";
+            card.dataset.id = item.id;
+            card.innerHTML = `
+                <div class="item-img ${item.img ? "" : "placeholder-img"}">
+                    ${item.img
+                        ? `<img src="${item.img}" alt="${item.name}" style="width:100%;height:100%;object-fit:cover;">`
+                        : ""}
+                </div>
+                <div class="item-info">
+                    <h3 class="item-name">${item.name}</h3>
+                    <p class="item-desc">${item.desc || ""}</p>
+                    <div class="item-actions">
+                        <button class="btn-edit"   data-id="${item.id}">Editar</button>
+                        <button class="btn-delete" data-id="${item.id}">Apagar</button>
+                    </div>
+                </div>
+            `;
+
+            card.querySelector(".btn-edit").addEventListener("click", () => {
+                editingItemId             = item.id;
+                modalTitle.textContent    = "Edit Item";
+                document.getElementById("itemName").value = item.name;
+                document.getElementById("itemDesc").value = item.desc || "";
+                document.getElementById("itemImg").value  = item.img  || "";
+                overlay.classList.add("active");
+            });
+
+            card.querySelector(".btn-delete").addEventListener("click", async () => {
+                if (!confirm(`Delete "${item.name}"?`)) return;
+                await deleteDoc(doc(db, "items", item.id));
+                await renderItems();
+            });
+
+            return card;
+        }
+
+        //controlo modal
+        document.getElementById("addItemBtn").addEventListener("click", () => {
+            editingItemId = null;
+            modalTitle.textContent = "Adicionar item";
+            document.getElementById("itemName").value = "";
+            document.getElementById("itemDesc").value = "";
+            document.getElementById("itemImg").value  = "";
+            overlay.classList.add("active");
+        });
+
+        document.getElementById("modalClose").addEventListener("click",  () => overlay.classList.remove("active"));
+        document.getElementById("cancelBtn").addEventListener("click",   () => overlay.classList.remove("active"));
+
+        document.getElementById("saveItemBtn").addEventListener("click", async () => {
+            const name = document.getElementById("itemName").value.trim();
+            const desc = document.getElementById("itemDesc").value.trim();
+            const img  = document.getElementById("itemImg").value.trim();
+
+            if (!name) { alert("O nome do item é obrigatório."); return; }
+
+            if (editingItemId) {
+                await updateDoc(doc(db, "items", editingItemId), { name, desc, img });
+            } else {
+                await addDoc(collection(db, "items"), { name, desc, img });
+            }
+
+            editingItemId = null;
+            overlay.classList.remove("active");
+            await renderItems();
+        });
+
+        searchInput.addEventListener("input", () => {
+            const q = searchInput.value.toLowerCase();
+            const filtered = allItems.filter(item =>
+                item.name.toLowerCase().includes(q) ||
+                (item.desc && item.desc.toLowerCase().includes(q))
+            );
+            displayItems(filtered);
+        });
+
+    </script>
+</body>
+</html>

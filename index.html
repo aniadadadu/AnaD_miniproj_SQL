@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login</title>
+    <link rel="stylesheet" href="./src/style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;600;700&family=Barlow:wght@300;400&display=swap" rel="stylesheet">
+</head>
+<body class="login-page">
+
+    <div class="login-wrapper">
+        <div class="brand"></div>
+
+        <div class="login-card">
+            <h1 class="login-title">Movie Catalogue</h1>
+
+            <div class="form-group">
+                <label for="loginEmail">E-mail:</label>
+                <input type="text" id="loginEmail" placeholder="Insira o seu e-mail">
+            </div>
+
+            <div class="form-group">
+                <label for="loginPassword">Palavra-passe</label>
+                <input type="password" id="loginPassword" placeholder="Insira a sua palavra-passe">
+            </div>
+
+            <button class="btn-login" id="loginBtn">Entrar</button>
+
+            <p class="auth-error" id="authError"></p>
+
+            <p class="register-link">
+                Não possui uma conta?
+                <a href="register.html">Registe-se</a>
+            </p>
+        </div>
+    </div>
+
+    <script type="module">
+        import { initializeApp }        from "https://www.gstatic.com/firebasejs/11.8.1/firebase-app.js";
+        import { getAuth, signInWithEmailAndPassword, onAuthStateChanged }
+                                        from "https://www.gstatic.com/firebasejs/11.8.1/firebase-auth.js";
+
+        const firebaseConfig = {
+            apiKey:            "AIzaSyCzvIRNFF9Skxij8uJ-Y2_DKufzLo67gX8",
+            authDomain:        "anad-miniproj-sql.firebaseapp.com",
+            projectId:         "anad-miniproj-sql",
+            storageBucket:     "anad-miniproj-sql.firebasestorage.app",
+            messagingSenderId: "810289549090",
+            appId:             "1:810289549090:web:c926c19b51d8ed0e09df7b"
+        };
+
+        const app  = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+
+        // login ok, avança p catalogo
+        onAuthStateChanged(auth, (user) => {
+            if (user) window.location.href = "catalogue.html";
+        });
+
+        document.getElementById("loginBtn").addEventListener("click", async () => {
+            const email    = document.getElementById("loginEmail").value.trim();
+            const password = document.getElementById("loginPassword").value.trim();
+            const errEl    = document.getElementById("authError");
+
+            errEl.textContent = "";
+
+            if (!email || !password) {
+                errEl.textContent = "Preencha o e-mail e a password.";
+                return;
+            }
+
+            try {
+                await signInWithEmailAndPassword(auth, email, password);
+                window.location.href = "catalogue.html";
+            } catch (error) {
+                console.error("Erro no login:", error);
+                errEl.textContent = "Credenciais inválidas. Tente novamente.";
+            }
+        });
+    </script>
+</body>
+</html>
